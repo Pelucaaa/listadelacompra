@@ -1,0 +1,139 @@
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { initializeFirestore, persistentLocalCache, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
+import { firebaseConfig, LIST_ID } from './config.js';
+
+const $ = id => document.getElementById(id);
+const listEl = $('list'), statusEl = $('status');
+let items = [], photoData = null, ready = false;
+let me = '';
+try { me = localStorage.getItem('lc-name') || ''; } catch {}
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const fs = initializeFirestore(app, { localCache: persistentLocalCache() });
+const col = collection(fs, 'lists', LIST_ID, 'items');
+
+const setStatus = (t, err) => { statusEl.textContent = t || ''; statusEl.className = err ? 'err' : ''; };
+const okUrl = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u);
+
+function fmtTime(ms){
+  if (typeof ms !== 'number' || !ms) return '';
+  const d = new Date(ms), now = new Date();
+  const hm = d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  return d.toDateString() === now.toDateString() ? 'hoy ' + hm : d.toLocaleDateString('es-ES',{day:'numeric',month:'short'}) + ' ' + hm;
+}
+
+function render(){
+  const sorted = [...items].sort((a,b) => (a.done - b.done) || (a.at - b.at));
+  const pending = items.filter(i => !i.done).length;
+  if (ready) $('count').textContent = items.length ? (pending ? `Faltan ${pending} de ${items.length}` : '¡Todo en el carro!') : 'Lista vacía';
+  $('empty').classList.toggle('hidden', !ready || items.length > 0);
+  $('finish').disabled = !items.length;
+  listEl.replaceChildren(...sorted.map(it => {
+    const li = document.createElement('li');
+    if (it.done) li.classList.add('done');
+    const chk = document.createElement('button');
+    chk.className = 'chk'; chk.setAttribute('aria-label', it.done ? 'Desmarcar' : 'Marcar como cogido');
+    chk.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    chk.onclick = () => run(updateDoc(doc(col, it.id), { done: !it.done }));
+    const txt = document.createElement('div'); txt.className = 'txt';
+    const n = document.createElement('div'); n.className = 'name';
+    n.textContent = it.name + (it.qty ? ` · ${it.qty}` : '');
+    const m = document.createElement('div'); m.className = 'meta';
+    m.textContent = [it.by, fmtTime(it.at)].filter(Boolean).join(' · ');
+    txt.append(n, m);
+    li.append(chk, txt);
+    if (okUrl(it.photo)) {
+      const b = document.createElement('button'); b.className = 'ph'; b.setAttribute('aria-label','Ver foto');
+      const im = document.createElement('img'); im.src = it.photo; im.alt = ''; b.append(im);
+      b.onclick = () => { $('bigImg').src = it.photo; $('pic').showModal(); };
+      li.append(b);
+    }
+    const d = document.createElement('button'); d.className = 'del'; d.textContent = '✕';
+    d.setAttribute('aria-label','Borrar ' + it.name);
+    d.onclick = () => run(deleteDoc(doc(col, it.id)));
+    li.append(d);
+    return li;
+  }));
+}
+
+function shrink(file){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let max = 900, q = .7, out;
+      const c = document.createElement('canvas');
+      for (let i = 0; i < 6; i++) {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q);
+        if (out.length < 200000) break;
+        max *= .8; q = Math.max(.45, q - .08);
+      }
+      res(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    img.src = url;
+  });
+}
+
+async function run(p){
+  try { await p; } catch (e) { console.error(e); setStatus('No se pudo guardar. Revisa la conexión e inténtalo otra vez.', true); }
+}
+
+$('photo').onchange = async e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  try { photoData = await shrink(f); $('prev').src = photoData; $('prev').classList.add('on'); }
+  catch { setStatus('No se pudo leer esa foto.', true); }
+};
+
+$('f').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
+  const data = { name, qty: $('qty').value.trim(), done: false, at: Date.now(), by: me };
+  if (photoData) data.photo = photoData;
+  $('name').value = ''; $('qty').value = ''; photoData = null; $('prev').classList.remove('on'); $('photo').value = '';
+  $('name').focus();
+  setStatus('');
+  run(addDoc(col, data));
+};
+
+async function clear(onlyDone){
+  $('dlg').close();
+  const todo = items.filter(i => !onlyDone || i.done);
+  const batch = writeBatch(fs);
+  todo.forEach(i => batch.delete(doc(col, i.id)));
+  await run(batch.commit());
+  setStatus(onlyDone ? 'Quitado lo tachado.' : 'Lista vaciada. ¡Buena compra!');
+}
+$('finish').onclick = () => $('dlg').showModal();
+$('clearAll').onclick = () => clear(false);
+$('clearDone').onclick = () => clear(true);
+$('cancel').onclick = () => $('dlg').close();
+$('pic').onclick = () => $('pic').close();
+
+$('whoF').onsubmit = e => {
+  e.preventDefault();
+  me = $('whoName').value.trim().slice(0, 20);
+  try { localStorage.setItem('lc-name', me); } catch {}
+  $('who').close();
+};
+if (!me) $('who').showModal();
+
+const timer = setTimeout(() => { if (!ready) setStatus('La lista tarda en cargar. ¿Tienes conexión?', true); }, 10000);
+onAuthStateChanged(auth, user => {
+  if (!user) return;
+  onSnapshot(col, snap => {
+    ready = true; clearTimeout(timer);
+    if (statusEl.textContent.startsWith('La lista tarda')) setStatus('');
+    items = snap.docs.map(d => { const x = d.data() || {}; return { id: d.id, name: String(x.name || ''), qty: String(x.qty || ''), done: !!x.done, at: Number(x.at) || 0, by: String(x.by || ''), photo: x.photo }; });
+    render();
+  }, e => { console.error(e); setStatus('No se puede leer la lista ahora mismo.', true); });
+});
+signInAnonymously(auth).catch(e => { console.error(e); setStatus('No se pudo conectar con la lista.', true); });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
