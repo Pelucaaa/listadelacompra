@@ -39,9 +39,11 @@ button:focus-visible,.btn:focus-within{outline:3px solid var(--ink);outline-offs
 #status.err{color:var(--red)}
 ul{list-style:none;margin:8px 0 0;padding:0}
 li{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px dashed var(--line)}
-.chk{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:none;padding:0}
+.chk{flex:none;width:40px;height:40px;border-radius:10px;border:2.5px solid var(--mute);background:none;padding:0;margin:2px}
 .chk svg{width:22px;height:22px;opacity:0}
 li.done .chk{background:var(--ok);border-color:var(--ok)}li.done .chk svg{opacity:1}
+li.done{opacity:.7}
+.sec.got{color:var(--ok);border-color:var(--line)}
 .txt{flex:1}
 .name{font-size:17px;font-weight:500;overflow-wrap:anywhere}
 .meta{font-size:13px;color:var(--mute)}

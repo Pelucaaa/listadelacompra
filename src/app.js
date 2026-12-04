@@ -16,7 +16,7 @@ const col = collection(fs, 'lists', LIST_ID, 'items');
 
 
 const CATS = [
-  ['fruta', 'Fruta y verdura', 'manzana platano plátano naranja limon limón pera uva fresa melon melón sandia sandía kiwi tomate lechuga cebolla ajo patata pimiento zanahoria calabacin calabacín pepino aguacate fruta verdura espinaca brocoli brócoli champiñon champiñón judia judía'],
+  ['fruta', 'Fruta y verdura', 'manzana platano plátano melocoton melocotón nectarina cereza piña mango ciruela albaricoque mandarina pomelo frambuesa arandano arándano coliflor puerro alcachofa berenjena calabaza perejil naranja limon limón pera uva fresa melon melón sandia sandía kiwi tomate lechuga cebolla ajo patata pimiento zanahoria calabacin calabacín pepino aguacate fruta verdura espinaca brocoli brócoli champiñon champiñón judia judía'],
   ['pan', 'Panadería', 'pan barra baguette bolleria bollería magdalena croissant tostada picos'],
   ['carne', 'Carne y pescado', 'pollo carne ternera cerdo filete hamburguesa salchicha chorizo jamon jamón pavo lomo costilla pescado merluza salmon salmón atun atún gamba gambas sardina bacalao lubina dorada'],
   ['frescos', 'Lácteos y huevos', 'leche yogur yogures queso mantequilla nata huevo huevos batido kefir'],
@@ -53,10 +53,15 @@ function render(){
   $('finish').disabled = !items.length;
   const out = [];
   for (const [cid, cname] of CATS) {
-    const group = sorted.filter(i => i.cat === cid);
+    const group = sorted.filter(i => i.cat === cid && !i.done);
     if (!group.length) continue;
     const h = document.createElement('li'); h.className = 'sec'; h.textContent = cname;
     out.push(h, ...group.map(itemEl));
+  }
+  const got = sorted.filter(i => i.done);
+  if (got.length) {
+    const h = document.createElement('li'); h.className = 'sec got'; h.textContent = `En el carro (${got.length})`;
+    out.push(h, ...got.map(itemEl));
   }
   listEl.replaceChildren(...out);
 }
@@ -77,6 +82,7 @@ function itemEl(it){
     const cb = document.createElement('button'); cb.className = 'catb'; cb.textContent = 'cambiar';
     cb.onclick = () => pickCat(it);
     m.append(cb);
+    n.onclick = () => chk.click(); n.style.cursor = 'pointer';
     txt.append(n, m);
     li.append(chk, txt);
     if (okUrl(it.photo)) {
