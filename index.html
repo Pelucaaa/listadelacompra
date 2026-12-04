@@ -77,6 +77,9 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 .urgb{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:none;border:2px solid var(--line);color:var(--mute);font-weight:700;font-size:17px}
 .urgb.on{background:var(--red);border-color:var(--red);color:#fff}
 .sec.urg{color:var(--red);border-color:var(--red)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;width:min(92vw,480px);display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;box-shadow:0 6px 24px rgb(0 0 0/.25);font-size:15px}
+.toast span{flex:1}
+.toast button{background:var(--red);color:#fff;min-height:40px;padding:0 14px;flex:none}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:no-preference){li{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(-6px)}}}
 </style>
@@ -124,6 +127,6 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 </dialog>
 <dialog id="pic" class="pic"><img id="bigImg" alt=""></dialog>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

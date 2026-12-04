@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { firebaseConfig, LIST_ID } from './config.js';
 
 const $ = id => document.getElementById(id);
@@ -104,7 +104,7 @@ function itemEl(it){
     }
     const d = document.createElement('button'); d.className = 'del'; d.textContent = '✕';
     d.setAttribute('aria-label','Borrar ' + it.name);
-    d.onclick = () => run(deleteDoc(doc(col, it.id)));
+    d.onclick = () => removeItem(it);
     li.append(d);
     return li;
 }
@@ -171,15 +171,52 @@ async function run(f){
 
 
 
-$('f').onsubmit = e => {
-  e.preventDefault();
-  const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
-  const data = { name, qty: $('qty').value.trim(), cat: newCat || guessCat(name), done: false, at: Date.now(), by: me };
+const toastEl = document.createElement('div'); toastEl.className = 'toast hidden'; toastEl.setAttribute('role','status');
+document.body.append(toastEl);
+let toastTimer;
+function toast(text, btnText, onBtn, ms = 5000){
+  clearTimeout(toastTimer);
+  toastEl.replaceChildren();
+  const t = document.createElement('span'); t.textContent = text; toastEl.append(t);
+  if (btnText) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = btnText;
+    b.onclick = () => { hideToast(); onBtn(); };
+    toastEl.append(b);
+  }
+  toastEl.classList.remove('hidden');
+  toastTimer = setTimeout(hideToast, ms);
+}
+function hideToast(){ clearTimeout(toastTimer); toastEl.classList.add('hidden'); }
+
+function removeItem(it){
+  const { id, ...rest } = it;
+  const back = { name: rest.name, qty: rest.qty, cat: rest.cat, done: rest.done, urg: rest.urg, at: rest.at, by: rest.by };
+  if (okUrl(it.photo)) back.photo = it.photo;
+  run(deleteDoc(doc(col, id)));
+  toast('Borrado: ' + it.name, 'Deshacer', () => run(() => setDoc(doc(col, id), back)));
+}
+
+function addItem(data){
   newCat = ''; showNewCat();
   $('name').value = ''; $('qty').value = '';
   $('name').focus();
   setStatus('');
   run(() => addDoc(col, data));
+}
+
+$('f').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
+  const data = { name, qty: $('qty').value.trim(), cat: newCat || guessCat(name), done: false, at: Date.now(), by: me };
+  const a = norm(name).trim();
+  const same = b => a === b || a + 's' === b || b + 's' === a || a + 'es' === b || b + 'es' === a;
+  const dup = items.find(i => !i.done && same(norm(i.name).trim()));
+  if (dup) {
+    toast(`"${dup.name}" ya está en la lista` + (dup.by ? ` (lo apuntó ${dup.by})` : ''), 'Añadir igual', () => addItem(data), 7000);
+    return;
+  }
+  hideToast();
+  addItem(data);
 };
 
 async function clear(onlyDone){
