@@ -52,8 +52,13 @@ function render(){
   $('empty').classList.toggle('hidden', !ready || items.length > 0);
   $('finish').disabled = !items.length;
   const out = [];
+  const urg = sorted.filter(i => i.urg && !i.done);
+  if (urg.length) {
+    const h = document.createElement('li'); h.className = 'sec urg'; h.textContent = 'Urgente';
+    out.push(h, ...urg.map(itemEl));
+  }
   for (const [cid, cname] of CATS) {
-    const group = sorted.filter(i => i.cat === cid && !i.done);
+    const group = sorted.filter(i => i.cat === cid && !i.done && !i.urg);
     if (!group.length) continue;
     const h = document.createElement('li'); h.className = 'sec'; h.textContent = cname; h.style.color = COLORS[cid]; h.style.borderColor = COLORS[cid] + '40';
     out.push(h, ...group.map(itemEl));
@@ -90,6 +95,12 @@ function itemEl(it){
       const im = document.createElement('img'); im.src = it.photo; im.alt = ''; b.append(im);
       b.onclick = () => { $('bigImg').src = it.photo; $('pic').showModal(); };
       li.append(b);
+    }
+    if (!it.done) {
+      const u = document.createElement('button'); u.className = 'urgb' + (it.urg ? ' on' : ''); u.textContent = '!';
+      u.setAttribute('aria-label', it.urg ? 'Quitar urgente' : 'Marcar urgente'); u.setAttribute('aria-pressed', String(it.urg));
+      u.onclick = () => run(updateDoc(doc(col, it.id), { urg: !it.urg }));
+      li.append(u);
     }
     const d = document.createElement('button'); d.className = 'del'; d.textContent = '✕';
     d.setAttribute('aria-label','Borrar ' + it.name);
@@ -200,7 +211,7 @@ onAuthStateChanged(auth, user => {
   onSnapshot(col, snap => {
     ready = true; clearTimeout(timer);
     if (statusEl.textContent.startsWith('La lista tarda')) setStatus('');
-    items = snap.docs.map(d => { const x = d.data() || {}; return { id: d.id, name: String(x.name || ''), qty: String(x.qty || ''), done: !!x.done, at: Number(x.at) || 0, by: String(x.by || ''), cat: CAT_NAME[x.cat] ? x.cat : guessCat(String(x.name || '')), photo: x.photo }; });
+    items = snap.docs.map(d => { const x = d.data() || {}; return { id: d.id, name: String(x.name || ''), qty: String(x.qty || ''), done: !!x.done, urg: !!x.urg, at: Number(x.at) || 0, by: String(x.by || ''), cat: CAT_NAME[x.cat] ? x.cat : guessCat(String(x.name || '')), photo: x.photo }; });
     render();
   }, e => { console.error(e); setStatus('No se puede leer la lista ahora mismo.', true); });
 });

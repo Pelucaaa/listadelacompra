@@ -74,6 +74,9 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 .chip{justify-content:flex-start;background:var(--bg);border:2px solid var(--line);color:var(--ink);font-size:15px;padding:0 12px;text-align:left}
 .chip.on{border-color:var(--red);background:var(--redsoft)}
 @media (prefers-reduced-motion:no-preference){dialog.sheet[open]{animation:up .2s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
+.urgb{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;background:none;border:2px solid var(--line);color:var(--mute);font-weight:700;font-size:17px}
+.urgb.on{background:var(--red);border-color:var(--red);color:#fff}
+.sec.urg{color:var(--red);border-color:var(--red)}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:no-preference){li{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(-6px)}}}
 </style>
@@ -121,6 +124,6 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 </dialog>
 <dialog id="pic" class="pic"><img id="bigImg" alt=""></dialog>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
