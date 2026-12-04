@@ -98,20 +98,38 @@ function itemEl(it){
     return li;
 }
 
+const COLORS = { fruta:'#3f9b4f', pan:'#c98a3a', carne:'#c8463d', frescos:'#4a8fd6', despensa:'#a7743f', bebida:'#2aa3a8', congelados:'#6fb8e6', limpieza:'#8b5cc7', higiene:'#d66ba0', otros:'#8a847d' };
 const catDlg = document.createElement('dialog');
+catDlg.className = 'sheet';
 document.body.append(catDlg);
-function pickCat(it){
+catDlg.addEventListener('click', e => { if (e.target === catDlg) catDlg.close(); });
+function openCats(title, current, onPick, withAuto){
   catDlg.replaceChildren();
-  const h = document.createElement('h2'); h.textContent = 'Sección de "' + it.name + '"';
-  const box = document.createElement('div'); box.className = 'acts';
-  for (const [cid, cname] of CATS) {
-    const b = document.createElement('button'); b.className = cid === it.cat ? 'add' : 'ghost'; b.textContent = cname;
-    b.onclick = () => { catDlg.close(); if (cid !== it.cat) run(updateDoc(doc(col, it.id), { cat: cid })); };
-    box.append(b);
+  const h = document.createElement('h2'); h.textContent = title;
+  const grid = document.createElement('div'); grid.className = 'chips';
+  const list = withAuto ? [['', 'Automática', ''], ...CATS] : CATS;
+  for (const [cid, cname] of list) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + (cid === current ? ' on' : '');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLORS[cid] || 'var(--red)';
+    b.append(dot, cname);
+    b.onclick = () => { catDlg.close(); onPick(cid); };
+    grid.append(b);
   }
-  catDlg.append(h, box);
+  catDlg.append(h, grid);
   catDlg.showModal();
 }
+function pickCat(it){
+  openCats('Sección de "' + it.name + '"', it.cat, cid => { if (cid !== it.cat) run(updateDoc(doc(col, it.id), { cat: cid })); });
+}
+let newCat = '';
+function showNewCat(){
+  const b = $('cat'); b.replaceChildren();
+  const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLORS[newCat] || 'var(--red)';
+  b.append(dot, newCat ? CAT_NAME[newCat] : 'Elegir sección');
+}
+$('cat').onclick = () => openCats('¿En qué sección?', newCat, cid => { newCat = cid; showNewCat(); }, true);
+showNewCat();
 
 function shrink(file){
   return new Promise((res, rej) => {
@@ -140,14 +158,13 @@ async function run(f){
   try { await authReady; await (typeof f === 'function' ? f() : f); } catch (e) { console.error(e); setStatus('No se pudo guardar. Revisa la conexión e inténtalo otra vez.', true); }
 }
 
-$('cat').innerHTML = '<option value="">Elegir sección</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
 
 
 $('f').onsubmit = e => {
   e.preventDefault();
   const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
-  const data = { name, qty: $('qty').value.trim(), cat: $('cat').value || guessCat(name), done: false, at: Date.now(), by: me };
-  $('cat').value = '';
+  const data = { name, qty: $('qty').value.trim(), cat: newCat || guessCat(name), done: false, at: Date.now(), by: me };
+  newCat = ''; showNewCat();
   $('name').value = ''; $('qty').value = '';
   $('name').focus();
   setStatus('');

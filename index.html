@@ -63,11 +63,17 @@ dialog p{margin:0 0 16px;color:var(--mute)}
 dialog .acts{display:grid;gap:8px}
 dialog.pic{padding:8px;max-width:96vw}
 dialog.pic img{max-width:90vw;max-height:80vh;display:block;border-radius:12px}
-select{font:inherit;font-weight:500;font-size:15px;height:46px;border:0;border-radius:12px;background:var(--redsoft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e0412b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center/12px 8px;color:var(--ink);padding:0 34px 0 14px;appearance:none;-webkit-appearance:none;cursor:pointer;flex:1;max-width:none}
-select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .sec{font-size:13px;font-weight:700;color:var(--red);margin:18px 2px 0;padding-bottom:4px;border-bottom:2px solid var(--redsoft);list-style:none}
 .who{display:inline-block;font-size:12px;font-weight:500;background:var(--redsoft);color:var(--ink);border-radius:999px;padding:1px 8px;margin-right:6px}
 .catb{background:none;border:0;color:var(--mute);font:inherit;font-size:13px;min-height:0;padding:0;text-decoration:underline dotted;cursor:pointer}
+.catsel{flex:1;justify-content:flex-start;background:var(--redsoft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e0412b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center/12px 8px;color:var(--ink);padding:0 32px 0 14px;font-size:15px;white-space:nowrap;overflow:hidden}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;display:inline-block}
+dialog.sheet{margin:auto auto 0;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+dialog.sheet h2{font-size:19px;margin:0 4px 14px}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chip{justify-content:flex-start;background:var(--bg);border:2px solid var(--line);color:var(--ink);font-size:15px;padding:0 12px;text-align:left}
+.chip.on{border-color:var(--red);background:var(--redsoft)}
+@media (prefers-reduced-motion:no-preference){dialog.sheet[open]{animation:up .2s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:no-preference){li{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(-6px)}}}
 </style>
@@ -83,7 +89,7 @@ select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
     <input type="text" id="name" placeholder="¿Qué hace falta? (ej. leche)" maxlength="80" aria-label="Artículo">
     <input type="text" id="qty" placeholder="Cant." maxlength="12" aria-label="Cantidad">
     <div class="row2">
-            <select id="cat" aria-label="Categoría"></select>
+            <button type="button" id="cat" class="catsel" aria-label="Elegir sección"></button>
       <button class="add" type="submit">Añadir</button>
     </div>
   </form>
