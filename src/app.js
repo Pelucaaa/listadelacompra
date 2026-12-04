@@ -14,6 +14,27 @@ const auth = getAuth(app);
 const fs = initializeFirestore(app, { localCache: persistentLocalCache() });
 const col = collection(fs, 'lists', LIST_ID, 'items');
 
+
+const CATS = [
+  ['fruta', 'Fruta y verdura', 'manzana platano plátano naranja limon limón pera uva fresa melon melón sandia sandía kiwi tomate lechuga cebolla ajo patata pimiento zanahoria calabacin calabacín pepino aguacate fruta verdura espinaca brocoli brócoli champiñon champiñón judia judía'],
+  ['pan', 'Panadería', 'pan barra baguette bolleria bollería magdalena croissant tostada picos'],
+  ['carne', 'Carne y pescado', 'pollo carne ternera cerdo filete hamburguesa salchicha chorizo jamon jamón pavo lomo costilla pescado merluza salmon salmón atun atún gamba gambas sardina bacalao lubina dorada'],
+  ['frescos', 'Lácteos y huevos', 'leche yogur yogures queso mantequilla nata huevo huevos batido kefir'],
+  ['despensa', 'Despensa', 'arroz pasta macarrones espagueti lentejas garbanzos alubias harina azucar azúcar sal aceite vinagre tomate frito conserva cafe café cola cacao galletas cereales legumbre especias caldo'],
+  ['bebida', 'Bebidas', 'agua cerveza vino refresco zumo coca fanta aquarius bebida'],
+  ['congelados', 'Congelados', 'helado congelado congelados pizza guisantes nuggets hielo'],
+  ['limpieza', 'Limpieza y hogar', 'lejia lejía detergente suavizante fregasuelos lavavajillas estropajo bayeta bolsas basura papel cocina servilletas limpiacristales friegaplatos jabon jabón'],
+  ['higiene', 'Higiene', 'champu champú gel pasta dientes cepillo desodorante compresas tampones papel higienico higiénico pañales colonia crema maquinilla'],
+  ['otros', 'Otros', ''],
+];
+const CAT_NAME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
+const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function guessCat(name){
+  const n = norm(name);
+  for (const [id, , words] of CATS) for (const w of words.split(' ')) if (w && new RegExp('\\b' + norm(w) + '(s|es)?\\b').test(n)) return id;
+  return 'otros';
+}
+
 const setStatus = (t, err) => { statusEl.textContent = t || ''; statusEl.className = err ? 'err' : ''; };
 const okUrl = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u);
 
@@ -30,7 +51,17 @@ function render(){
   if (ready) $('count').textContent = items.length ? (pending ? `Faltan ${pending} de ${items.length}` : '¡Todo en el carro!') : 'Lista vacía';
   $('empty').classList.toggle('hidden', !ready || items.length > 0);
   $('finish').disabled = !items.length;
-  listEl.replaceChildren(...sorted.map(it => {
+  const out = [];
+  for (const [cid, cname] of CATS) {
+    const group = sorted.filter(i => i.cat === cid);
+    if (!group.length) continue;
+    const h = document.createElement('li'); h.className = 'sec'; h.textContent = cname;
+    out.push(h, ...group.map(itemEl));
+  }
+  listEl.replaceChildren(...out);
+}
+
+function itemEl(it){
     const li = document.createElement('li');
     if (it.done) li.classList.add('done');
     const chk = document.createElement('button');
@@ -41,7 +72,11 @@ function render(){
     const n = document.createElement('div'); n.className = 'name';
     n.textContent = it.name + (it.qty ? ` · ${it.qty}` : '');
     const m = document.createElement('div'); m.className = 'meta';
-    m.textContent = [it.by, fmtTime(it.at)].filter(Boolean).join(' · ');
+    if (it.by) { const w = document.createElement('span'); w.className = 'who'; w.textContent = it.by; m.append(w); }
+    m.append(fmtTime(it.at) + ' · ');
+    const cb = document.createElement('button'); cb.className = 'catb'; cb.textContent = 'cambiar';
+    cb.onclick = () => pickCat(it);
+    m.append(cb);
     txt.append(n, m);
     li.append(chk, txt);
     if (okUrl(it.photo)) {
@@ -55,7 +90,21 @@ function render(){
     d.onclick = () => run(deleteDoc(doc(col, it.id)));
     li.append(d);
     return li;
-  }));
+}
+
+const catDlg = document.createElement('dialog');
+document.body.append(catDlg);
+function pickCat(it){
+  catDlg.replaceChildren();
+  const h = document.createElement('h2'); h.textContent = 'Sección de "' + it.name + '"';
+  const box = document.createElement('div'); box.className = 'acts';
+  for (const [cid, cname] of CATS) {
+    const b = document.createElement('button'); b.className = cid === it.cat ? 'add' : 'ghost'; b.textContent = cname;
+    b.onclick = () => { catDlg.close(); if (cid !== it.cat) run(updateDoc(doc(col, it.id), { cat: cid })); };
+    box.append(b);
+  }
+  catDlg.append(h, box);
+  catDlg.showModal();
 }
 
 function shrink(file){
@@ -80,9 +129,12 @@ function shrink(file){
   });
 }
 
-async function run(p){
-  try { await p; } catch (e) { console.error(e); setStatus('No se pudo guardar. Revisa la conexión e inténtalo otra vez.', true); }
+let authOk; const authReady = new Promise(r => authOk = r);
+async function run(f){
+  try { await authReady; await (typeof f === 'function' ? f() : f); } catch (e) { console.error(e); setStatus('No se pudo guardar. Revisa la conexión e inténtalo otra vez.', true); }
 }
+
+$('cat').innerHTML = '<option value="">Sección (auto)</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
 
 $('photo').onchange = async e => {
   const f = e.target.files?.[0]; if (!f) return;
@@ -93,12 +145,13 @@ $('photo').onchange = async e => {
 $('f').onsubmit = e => {
   e.preventDefault();
   const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
-  const data = { name, qty: $('qty').value.trim(), done: false, at: Date.now(), by: me };
+  const data = { name, qty: $('qty').value.trim(), cat: $('cat').value || guessCat(name), done: false, at: Date.now(), by: me };
+  $('cat').value = '';
   if (photoData) data.photo = photoData;
   $('name').value = ''; $('qty').value = ''; photoData = null; $('prev').classList.remove('on'); $('photo').value = '';
   $('name').focus();
   setStatus('');
-  run(addDoc(col, data));
+  run(() => addDoc(col, data));
 };
 
 async function clear(onlyDone){
@@ -126,10 +179,11 @@ if (!me) $('who').showModal();
 const timer = setTimeout(() => { if (!ready) setStatus('La lista tarda en cargar. ¿Tienes conexión?', true); }, 10000);
 onAuthStateChanged(auth, user => {
   if (!user) return;
+  authOk();
   onSnapshot(col, snap => {
     ready = true; clearTimeout(timer);
     if (statusEl.textContent.startsWith('La lista tarda')) setStatus('');
-    items = snap.docs.map(d => { const x = d.data() || {}; return { id: d.id, name: String(x.name || ''), qty: String(x.qty || ''), done: !!x.done, at: Number(x.at) || 0, by: String(x.by || ''), photo: x.photo }; });
+    items = snap.docs.map(d => { const x = d.data() || {}; return { id: d.id, name: String(x.name || ''), qty: String(x.qty || ''), done: !!x.done, at: Number(x.at) || 0, by: String(x.by || ''), cat: CAT_NAME[x.cat] ? x.cat : guessCat(String(x.name || '')), photo: x.photo }; });
     render();
   }, e => { console.error(e); setStatus('No se puede leer la lista ahora mismo.', true); });
 });
