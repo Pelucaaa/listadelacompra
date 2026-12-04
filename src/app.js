@@ -140,7 +140,7 @@ async function run(f){
   try { await authReady; await (typeof f === 'function' ? f() : f); } catch (e) { console.error(e); setStatus('No se pudo guardar. Revisa la conexión e inténtalo otra vez.', true); }
 }
 
-$('cat').innerHTML = '<option value="">Sección (auto)</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
+$('cat').innerHTML = '<option value="">Elegir sección</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
 
 
 $('f').onsubmit = e => {
