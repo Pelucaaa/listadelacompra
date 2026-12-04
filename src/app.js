@@ -227,30 +227,102 @@ async function clear(onlyDone){
   await run(batch.commit());
   setStatus(onlyDone ? 'Quitado lo tachado.' : 'Lista vaciada. ¡Buena compra!');
 }
-function listText(){
-  const d = new Date();
-  const lines = ['LISTA DE LA COMPRA', d.toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' }) + ' ' + d.toLocaleTimeString('es-ES', { hour:'2-digit', minute:'2-digit' }), ''];
-  const line = i => (i.done ? '[x] ' : '[ ] ') + i.name + (i.qty ? ' (' + i.qty + ')' : '') + (i.by ? ' - ' + i.by : '');
+function listGroups(){
   const sorted = [...items].sort((a,b) => a.at - b.at);
+  const groups = [];
   const urg = sorted.filter(i => i.urg && !i.done);
-  if (urg.length) lines.push('URGENTE', ...urg.map(line), '');
+  if (urg.length) groups.push(['Urgente', '#e0412b', urg]);
   for (const [cid, cname] of CATS) {
     const g = sorted.filter(i => i.cat === cid && !i.done && !i.urg);
-    if (g.length) lines.push(cname.toUpperCase(), ...g.map(line), '');
+    if (g.length) groups.push([cname, COLORS[cid], g]);
   }
   const got = sorted.filter(i => i.done);
-  if (got.length) lines.push('EN EL CARRO', ...got.map(line), '');
-  return lines.join('\r\n');
+  if (got.length) groups.push([`En el carro (${got.length})`, '#2f7d4a', got]);
+  return groups;
 }
-$('dl').onclick = () => {
+async function listImage(){
+  try { await document.fonts.ready; } catch {}
+  const W = 1080, P = 56, F = 'Rubik, system-ui, sans-serif', R = 36, ROW = 100;
+  const groups = listGroups();
+  const cardH = n => 118 + n * ROW + 20;
+  const H = 300 + groups.reduce((h, g) => h + cardH(g[2].length) + 36, 0) + 90;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  const rr = (X, Y, w, h, r) => { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, w, h, r); else x.rect(X, Y, w, h); };
+  const hex = (col, a) => { const n = parseInt(col.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+  x.fillStyle = '#f6f1ec'; x.fillRect(0, 0, W, H);
+  const g0 = x.createLinearGradient(0, 0, W, 260); g0.addColorStop(0, '#e8503a'); g0.addColorStop(1, '#c93422');
+  x.fillStyle = g0; rr(0, -40, W, 300, 48); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.08)'; x.beginPath(); x.arc(W - 90, 40, 170, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.arc(W - 250, 230, 70, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#fff'; x.font = `700 84px ${F}`; x.fillText('La compra', P, 128);
+  const d = new Date();
+  const pending = items.filter(i => !i.done).length;
+  let sub = d.toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' });
+  sub = sub.charAt(0).toUpperCase() + sub.slice(1);
+  x.font = `400 36px ${F}`; x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText(sub, P, 188);
+  const pill = pending ? `Faltan ${pending}` : 'Todo cogido';
+  x.font = `700 32px ${F}`; const pw = x.measureText(pill).width + 44;
+  x.fillStyle = '#fff'; rr(W - P - pw, 150, pw, 56, 28); x.fill();
+  x.fillStyle = '#c93422'; x.fillText(pill, W - P - pw + 22, 189);
+  const fit = (t, max) => { if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
+  let y = 300;
+  for (const [title, color, list] of groups) {
+    const h = cardH(list.length);
+    x.save(); x.shadowColor = 'rgba(60,30,20,.10)'; x.shadowBlur = 28; x.shadowOffsetY = 8;
+    x.fillStyle = '#fff'; rr(P, y, W - 2 * P, h, R); x.fill(); x.restore();
+    x.save(); rr(P, y, W - 2 * P, h, R); x.clip(); x.fillStyle = color; x.fillRect(P, y, 12, h); x.restore();
+    x.font = `700 34px ${F}`; const tw = x.measureText(title).width + 52;
+    x.fillStyle = hex(color, .13); rr(P + 40, y + 34, tw, 58, 29); x.fill();
+    x.fillStyle = color; x.beginPath(); x.arc(P + 62, y + 63, 8, 0, Math.PI * 2); x.fill();
+    x.fillText(title, P + 80, y + 75);
+    let iy = y + 118;
+    list.forEach((it, k) => {
+      const cy = iy + ROW / 2;
+      if (k) { x.fillStyle = '#efe9e3'; x.fillRect(P + 40, iy, W - 2 * P - 80, 2); }
+      const bx = P + 40;
+      x.lineWidth = 4.5; x.strokeStyle = it.done ? '#2f7d4a' : hex(color, .7);
+      rr(bx, cy - 26, 52, 52, 14);
+      if (it.done) { x.fillStyle = '#2f7d4a'; x.fill(); }
+      x.stroke();
+      if (it.done) { x.strokeStyle = '#fff'; x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(bx + 13, cy); x.lineTo(bx + 23, cy + 10); x.lineTo(bx + 40, cy - 11); x.stroke(); }
+      const tx = bx + 80;
+      let byW = 0;
+      if (it.by) { x.font = `500 26px ${F}`; byW = x.measureText(it.by).width + 32; }
+      x.font = `500 42px ${F}`; x.fillStyle = it.done ? '#a39b93' : '#1d1a17';
+      const right = W - P - 40;
+      const shown = fit(it.name, right - tx - byW - 24 - (it.qty ? 120 : 0));
+      x.fillText(shown, tx, cy + 15);
+      let ex = tx + x.measureText(shown).width;
+      if (it.done) { x.fillRect(tx, cy - 1, ex - tx, 3); }
+      if (it.qty) { x.font = `400 34px ${F}`; x.fillStyle = '#8a837c'; const q = fit('  ×' + it.qty, 120); x.fillText(q, ex, cy + 13); }
+      if (it.by) {
+        x.fillStyle = '#f6f1ec'; rr(right - byW, cy - 22, byW, 44, 22); x.fill();
+        x.font = `500 26px ${F}`; x.fillStyle = '#6e665f'; x.fillText(it.by, right - byW + 16, cy + 9);
+      }
+      iy += ROW;
+    });
+    y += h + 36;
+  }
+  x.font = `400 26px ${F}`; x.fillStyle = '#a39b93'; x.textAlign = 'center';
+  x.fillText('Lista de la compra · ' + d.toLocaleTimeString('es-ES', { hour:'2-digit', minute:'2-digit' }), W / 2, H - 44);
+  x.textAlign = 'left';
+  return new Promise(r => c.toBlob(r, 'image/png'));
+}
+$('dl').onclick = async () => {
   if (!items.length) { toast('La lista está vacía, no hay nada que descargar.'); return; }
-  const d = new Date(), pad = n => String(n).padStart(2, '0');
-  const fname = `lista-compra-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.txt`;
-  const url = URL.createObjectURL(new Blob(['\ufeff' + listText()], { type: 'text/plain;charset=utf-8' }));
-  const a = document.createElement('a'); a.href = url; a.download = fname;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  toast('Lista descargada: ' + fname);
+  const btn = $('dl'); btn.disabled = true;
+  try {
+    const blob = await listImage();
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const fname = `lista-compra-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.png`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = fname;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast('Lista guardada en tus descargas como imagen.');
+  } catch (e) { console.error(e); toast('No se pudo crear la imagen.'); }
+  btn.disabled = false;
 };
 $('finish').onclick = () => $('dlg').showModal();
 $('clearAll').onclick = () => clear(false);
