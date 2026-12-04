@@ -55,7 +55,7 @@ function render(){
   for (const [cid, cname] of CATS) {
     const group = sorted.filter(i => i.cat === cid && !i.done);
     if (!group.length) continue;
-    const h = document.createElement('li'); h.className = 'sec'; h.textContent = cname;
+    const h = document.createElement('li'); h.className = 'sec'; h.textContent = cname; h.style.color = COLORS[cid]; h.style.borderColor = COLORS[cid] + '40';
     out.push(h, ...group.map(itemEl));
   }
   const got = sorted.filter(i => i.done);
