@@ -23,6 +23,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-u
 header{background:var(--red);color:#fff;padding:22px max(5vw,16px) 18px}
 header h1{margin:0;font-size:34px;line-height:1.05;font-weight:700}
 header p{margin:4px 0 0;opacity:.9;font-size:15px}
+header{position:relative}
+.dl{position:absolute;top:20px;right:max(5vw,16px);background:rgb(255 255 255/.18);color:#fff;border:1.5px solid rgb(255 255 255/.55);min-height:40px;font-size:14px;padding:0 14px}
+.dl:disabled{opacity:.5}
 main{max-width:640px;margin:0 auto;padding:0 max(4vw,12px) 120px}
 form{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;margin:-1px 0 0;padding:14px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
 input[type=text]{font:inherit;font-size:16px;height:48px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}
@@ -86,6 +89,7 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 </head>
 <body>
 <header>
+  <button type="button" id="dl" class="dl" aria-label="Descargar la lista">Descargar</button>
   <h1>La compra</h1>
   <p id="count">Cargando la lista…</p>
   <p id="me" style="font-size:13px"></p>
@@ -127,6 +131,6 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 </dialog>
 <dialog id="pic" class="pic"><img id="bigImg" alt=""></dialog>
 
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

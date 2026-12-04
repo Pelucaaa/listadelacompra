@@ -227,6 +227,31 @@ async function clear(onlyDone){
   await run(batch.commit());
   setStatus(onlyDone ? 'Quitado lo tachado.' : 'Lista vaciada. ¡Buena compra!');
 }
+function listText(){
+  const d = new Date();
+  const lines = ['LISTA DE LA COMPRA', d.toLocaleDateString('es-ES', { weekday:'long', day:'numeric', month:'long' }) + ' ' + d.toLocaleTimeString('es-ES', { hour:'2-digit', minute:'2-digit' }), ''];
+  const line = i => (i.done ? '[x] ' : '[ ] ') + i.name + (i.qty ? ' (' + i.qty + ')' : '') + (i.by ? ' - ' + i.by : '');
+  const sorted = [...items].sort((a,b) => a.at - b.at);
+  const urg = sorted.filter(i => i.urg && !i.done);
+  if (urg.length) lines.push('URGENTE', ...urg.map(line), '');
+  for (const [cid, cname] of CATS) {
+    const g = sorted.filter(i => i.cat === cid && !i.done && !i.urg);
+    if (g.length) lines.push(cname.toUpperCase(), ...g.map(line), '');
+  }
+  const got = sorted.filter(i => i.done);
+  if (got.length) lines.push('EN EL CARRO', ...got.map(line), '');
+  return lines.join('\r\n');
+}
+$('dl').onclick = () => {
+  if (!items.length) { toast('La lista está vacía, no hay nada que descargar.'); return; }
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const fname = `lista-compra-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.txt`;
+  const url = URL.createObjectURL(new Blob(['\ufeff' + listText()], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = fname;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast('Lista descargada: ' + fname);
+};
 $('finish').onclick = () => $('dlg').showModal();
 $('clearAll').onclick = () => clear(false);
 $('clearDone').onclick = () => clear(true);
