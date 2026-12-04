@@ -142,19 +142,13 @@ async function run(f){
 
 $('cat').innerHTML = '<option value="">Sección (auto)</option>' + CATS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('');
 
-$('photo').onchange = async e => {
-  const f = e.target.files?.[0]; if (!f) return;
-  try { photoData = await shrink(f); $('prev').src = photoData; $('prev').classList.add('on'); }
-  catch { setStatus('No se pudo leer esa foto.', true); }
-};
 
 $('f').onsubmit = e => {
   e.preventDefault();
   const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
   const data = { name, qty: $('qty').value.trim(), cat: $('cat').value || guessCat(name), done: false, at: Date.now(), by: me };
   $('cat').value = '';
-  if (photoData) data.photo = photoData;
-  $('name').value = ''; $('qty').value = ''; photoData = null; $('prev').classList.remove('on'); $('photo').value = '';
+  $('name').value = ''; $('qty').value = '';
   $('name').focus();
   setStatus('');
   run(() => addDoc(col, data));
