@@ -20,7 +20,7 @@ const CATS = [
   ['pan', 'Panadería', 'pan barra baguette bolleria bollería magdalena croissant tostada picos'],
   ['carne', 'Carne y pescado', 'pollo carne ternera cerdo filete hamburguesa salchicha chorizo jamon jamón pavo lomo costilla pescado merluza salmon salmón atun atún gamba gambas sardina bacalao lubina dorada'],
   ['frescos', 'Lácteos y huevos', 'leche yogur yogures queso mantequilla nata huevo huevos batido kefir'],
-  ['despensa', 'Despensa', 'arroz pasta macarrones espagueti lentejas garbanzos alubias harina azucar azúcar sal aceite vinagre tomate frito conserva cafe café cola cacao galletas cereales legumbre especias caldo'],
+  ['despensa', 'Despensa', 'arroz pasta macarrones espagueti lentejas garbanzos alubias harina azucar azúcar sal aceite vinagre tomate frito conserva cafe café cola cacao chocolate galletas cereales legumbre especias caldo'],
   ['bebida', 'Bebidas', 'agua cerveza vino refresco zumo coca fanta aquarius bebida'],
   ['congelados', 'Congelados', 'helado congelado congelados pizza guisantes nuggets hielo'],
   ['limpieza', 'Limpieza y hogar', 'lejia lejía detergente suavizante fregasuelos lavavajillas estropajo bayeta bolsas basura papel cocina servilletas limpiacristales friegaplatos jabon jabón'],
@@ -29,10 +29,24 @@ const CATS = [
 ];
 const CAT_NAME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
 const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Frases de varias palabras que mandan sobre las palabras sueltas
+const PHRASES = [
+  ['pasta de dientes', 'higiene'], ['pasta dental', 'higiene'], ['papel higienico', 'higiene'], ['cepillo de dientes', 'higiene'],
+  ['papel de cocina', 'limpieza'], ['papel cocina', 'limpieza'], ['bolsas de basura', 'limpieza'],
+  ['tomate frito', 'despensa'], ['tomate triturado', 'despensa'], ['tomate natural', 'despensa'], ['pan rallado', 'despensa'],
+  ['coca cola', 'bebida'], ['coca-cola', 'bebida'], ['leche de', 'frescos'],
+];
 function guessCat(name){
-  const n = norm(name);
-  for (const [id, , words] of CATS) for (const w of words.split(' ')) if (w && new RegExp('\\b' + norm(w) + '(s|es)?\\b').test(n)) return id;
-  return 'otros';
+  const n = norm(name).replace(/\s+/g, ' ');
+  for (const [p, id] of PHRASES) if (n.includes(p)) return id;
+  // Si hay varias palabras conocidas, manda la que va primero: "zumo de naranja" es bebida
+  let best = 'otros', pos = Infinity;
+  for (const [id, , words] of CATS) for (const w of words.split(' ')) {
+    if (!w) continue;
+    const m = new RegExp('\\b' + norm(w) + '(s|es)?\\b').exec(n);
+    if (m && m.index < pos) { pos = m.index; best = id; }
+  }
+  return best;
 }
 
 const setStatus = (t, err) => { statusEl.textContent = t || ''; statusEl.className = err ? 'err' : ''; };
@@ -43,6 +57,15 @@ function fmtTime(ms){
   const d = new Date(ms), now = new Date();
   const hm = d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
   return d.toDateString() === now.toDateString() ? 'hoy ' + hm : d.toLocaleDateString('es-ES',{day:'numeric',month:'short'}) + ' ' + hm;
+}
+
+// Cantidad: vacía = 1. "2" se ve "×2"; "2 kg" sube a "3 kg". Texto sin número no se suma.
+const qtyNum = q => { const m = /^\s*(\d+)(.*)$/.exec(q || ''); return m ? [+m[1], m[2]] : null; };
+function bump(q, add){
+  if (!q || !q.trim()) return add > 0 ? String(1 + add) : '';
+  const m = qtyNum(q); if (!m) return null;
+  const v = Math.max(1, m[0] + add);
+  return v === 1 && !m[1].trim() ? '' : (v + m[1]).slice(0, 12);
 }
 
 function render(){
@@ -80,13 +103,26 @@ function itemEl(it){
     chk.onclick = () => run(updateDoc(doc(col, it.id), { done: !it.done }));
     const txt = document.createElement('div'); txt.className = 'txt';
     const n = document.createElement('div'); n.className = 'name';
-    n.textContent = it.name + (it.qty ? ` · ${it.qty}` : '');
+    n.textContent = it.name + (it.qty ? (/^\d+$/.test(it.qty) ? ` ×${it.qty}` : ` · ${it.qty}`) : '');
     const m = document.createElement('div'); m.className = 'meta';
     if (it.by) { const w = document.createElement('span'); w.className = 'who'; w.textContent = it.by; m.append(w); }
     m.append(fmtTime(it.at) + ' · ');
     const cb = document.createElement('button'); cb.className = 'catb'; cb.textContent = 'cambiar';
     cb.onclick = () => pickCat(it);
     m.append(cb);
+    if (!it.done && bump(it.qty, 1) !== null) {
+      const plus = document.createElement('button'); plus.className = 'qb'; plus.textContent = '+1';
+      plus.setAttribute('aria-label', 'Uno más de ' + it.name);
+      plus.onclick = () => run(updateDoc(doc(col, it.id), { qty: bump(it.qty, 1) }));
+      m.append(plus);
+      const q = qtyNum(it.qty);
+      if (q && q[0] > 1) {
+        const minus = document.createElement('button'); minus.className = 'qb'; minus.textContent = '−1';
+        minus.setAttribute('aria-label', 'Uno menos de ' + it.name);
+        minus.onclick = () => run(updateDoc(doc(col, it.id), { qty: bump(it.qty, -1) }));
+        m.append(minus);
+      }
+    }
     n.onclick = () => chk.click(); n.style.cursor = 'pointer';
     txt.append(n, m);
     li.append(chk, txt);
@@ -197,22 +233,39 @@ function removeItem(it){
 }
 
 function addItem(data){
+  clearForm();
+  run(() => addDoc(col, data));
+}
+function clearForm(){
   newCat = ''; showNewCat();
   $('name').value = ''; $('qty').value = '';
   $('name').focus();
   setStatus('');
-  run(() => addDoc(col, data));
 }
 
 $('f').onsubmit = e => {
   e.preventDefault();
   const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
   const data = { name, qty: $('qty').value.trim(), cat: newCat || guessCat(name), done: false, at: Date.now(), by: me };
-  const a = norm(name).trim();
-  const same = b => a === b || a + 's' === b || b + 's' === a || a + 'es' === b || b + 'es' === a;
-  const dup = items.find(i => !i.done && same(norm(i.name).trim()));
+  const key = t => norm(t).replace(/\s+/g, ' ').trim();
+  const a = key(name);
+  // Igual palabra a palabra, aceptando plural: "chocolates milka" = "chocolate milka"
+  const w1 = (x, y) => x === y || x + 's' === y || y + 's' === x || x + 'es' === y || y + 'es' === x;
+  const same = b => { const p = a.split(' '), q = b.split(' '); return p.length === q.length && p.every((x, i) => w1(x, q[i])); };
+  const dup = items.find(i => !i.done && same(key(i.name))) || items.find(i => i.done && same(key(i.name)));
   if (dup) {
-    toast(`"${dup.name}" ya está en la lista` + (dup.by ? ` (lo apuntó ${dup.by})` : ''), 'Añadir igual', () => addItem(data), 7000);
+    clearForm();
+    if (dup.done) {
+      // Ya estaba en el carro: vuelve a la lista en vez de repetirse
+      run(updateDoc(doc(col, dup.id), { done: false, qty: data.qty, at: Date.now(), by: me }));
+      toast(`"${dup.name}" vuelve a la lista`);
+      return;
+    }
+    const n = qtyNum(data.qty);
+    const nq = bump(dup.qty, n ? n[0] : 1), prev = dup.qty;
+    if (nq === null) { toast(`"${dup.name}" ya está en la lista`); return; }
+    run(updateDoc(doc(col, dup.id), { qty: nq }));
+    toast(`"${dup.name}" ya estaba: ahora ×${qtyNum(nq)[0]}`, 'Deshacer', () => run(updateDoc(doc(col, dup.id), { qty: prev })));
     return;
   }
   hideToast();
@@ -350,6 +403,9 @@ onAuthStateChanged(auth, user => {
   }, e => { console.error(e); setStatus('No se puede leer la lista ahora mismo.', true); });
 });
 signInAnonymously(auth).catch(e => { console.error(e); setStatus('No se pudo conectar con la lista.', true); });
+
+const netUI = () => $('offline').classList.toggle('hidden', navigator.onLine);
+addEventListener('online', netUI); addEventListener('offline', netUI); netUI();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 render();
