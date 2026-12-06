@@ -289,7 +289,7 @@ function listGroups(){
   const sorted = [...items].sort((a,b) => a.at - b.at);
   const groups = [];
   const urg = sorted.filter(i => i.urg && !i.done);
-  if (urg.length) groups.push(['Urgente', '#e0412b', urg]);
+  if (urg.length) groups.push(['Urgente', '#e0412b', urg, true]);
   for (const [cid, cname] of CATS) {
     const g = sorted.filter(i => i.cat === cid && !i.done && !i.urg);
     if (g.length) groups.push([cname, COLORS[cid], g]);
@@ -325,7 +325,7 @@ async function listImage(){
   x.fillStyle = '#c93422'; x.fillText(pill, W - P - pw + 22, 189);
   const fit = (t, max) => { if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
   let y = 300;
-  for (const [title, color, list] of groups) {
+  for (const [title, color, list, isUrg] of groups) {
     const h = cardH(list.length);
     x.save(); x.shadowColor = 'rgba(60,30,20,.10)'; x.shadowBlur = 28; x.shadowOffsetY = 8;
     x.fillStyle = '#fff'; rr(P, y, W - 2 * P, h, R); x.fill(); x.restore();
@@ -345,15 +345,22 @@ async function listImage(){
       x.stroke();
       if (it.done) { x.strokeStyle = '#fff'; x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(bx + 13, cy); x.lineTo(bx + 23, cy + 10); x.lineTo(bx + 40, cy - 11); x.stroke(); }
       const tx = bx + 80;
-      let byW = 0;
+      let byW = 0, tagW = 0;
       if (it.by) { x.font = `500 26px ${F}`; byW = x.measureText(it.by).width + 32; }
+      const tag = isUrg ? (CAT_NAME[it.cat] || 'Otros') : '', tagC = COLORS[it.cat] || COLORS.otros;
+      if (tag) { x.font = `600 24px ${F}`; tagW = x.measureText(tag).width + 28; }
       x.font = `500 42px ${F}`; x.fillStyle = it.done ? '#a39b93' : '#1d1a17';
       const right = W - P - 40;
-      const shown = fit(it.name, right - tx - byW - 24 - (it.qty ? 120 : 0));
+      const shown = fit(it.name, right - tx - byW - (tag ? tagW + 12 : 0) - 24 - (it.qty ? 120 : 0));
       x.fillText(shown, tx, cy + 15);
       let ex = tx + x.measureText(shown).width;
       if (it.done) { x.fillRect(tx, cy - 1, ex - tx, 3); }
-      if (it.qty) { x.font = `400 34px ${F}`; x.fillStyle = '#8a837c'; const q = fit('  ×' + it.qty, 120); x.fillText(q, ex, cy + 13); }
+      if (it.qty) { x.font = `400 34px ${F}`; x.fillStyle = '#8a837c'; const q = fit(/^\d+$/.test(it.qty) ? '  ×' + it.qty : '  · ' + it.qty, 120); x.fillText(q, ex, cy + 13); }
+      if (tag) {
+        const tx0 = right - byW - (it.by ? 12 : 0) - tagW;
+        x.fillStyle = hex(tagC, .14); rr(tx0, cy - 20, tagW, 40, 20); x.fill();
+        x.font = `600 24px ${F}`; x.fillStyle = tagC; x.fillText(tag, tx0 + 14, cy + 8);
+      }
       if (it.by) {
         x.fillStyle = '#f6f1ec'; rr(right - byW, cy - 22, byW, 44, 22); x.fill();
         x.font = `500 26px ${F}`; x.fillStyle = '#6e665f'; x.fillText(it.by, right - byW + 16, cy + 9);
