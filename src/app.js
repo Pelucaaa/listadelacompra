@@ -105,6 +105,11 @@ function itemEl(it){
     const n = document.createElement('div'); n.className = 'name';
     n.textContent = it.name + (it.qty ? (/^\d+$/.test(it.qty) ? ` ×${it.qty}` : ` · ${it.qty}`) : '');
     const m = document.createElement('div'); m.className = 'meta';
+    if (it.urg && !it.done) {
+      const c = COLORS[it.cat] || COLORS.otros, t = document.createElement('span'); t.className = 'ctag';
+      t.style.color = c; t.style.background = c + '1f'; t.textContent = CAT_NAME[it.cat] || 'Otros';
+      m.append(t);
+    }
     if (it.by) { const w = document.createElement('span'); w.className = 'who'; w.textContent = it.by; m.append(w); }
     m.append(fmtTime(it.at) + ' · ');
     const cb = document.createElement('button'); cb.className = 'catb'; cb.textContent = 'cambiar';
