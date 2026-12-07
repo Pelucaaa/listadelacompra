@@ -18,13 +18,14 @@ const col = collection(fs, 'lists', LIST_ID, 'items');
 const CATS = [
   ['fruta', 'Fruta y verdura', 'manzana platano plátano melocoton melocotón nectarina cereza piña mango ciruela albaricoque mandarina pomelo frambuesa arandano arándano coliflor puerro alcachofa berenjena calabaza perejil naranja limon limón pera uva fresa melon melón sandia sandía kiwi tomate lechuga cebolla ajo patata pimiento zanahoria calabacin calabacín pepino aguacate fruta verdura espinaca brocoli brócoli champiñon champiñón judia judía'],
   ['pan', 'Panadería', 'pan barra baguette bolleria bollería magdalena croissant tostada picos'],
-  ['carne', 'Carne y pescado', 'pollo carne ternera cerdo filete hamburguesa salchicha chorizo jamon jamón pavo lomo costilla pescado merluza salmon salmón atun atún gamba gambas sardina bacalao lubina dorada'],
-  ['frescos', 'Lácteos y huevos', 'leche yogur yogures queso mantequilla nata huevo huevos batido kefir'],
+  ['carne', 'Carne y pescado', 'pollo carne ternera cerdo lomo filete filetes hamburguesa salchicha costilla chuleta solomillo secreto pluma panceta bacon beicon conejo cordero picada pescado merluza salmon salmón atun atún gamba gambas langostino sardina bacalao lubina dorada boqueron boquerón calamar sepia mejillon mejillón pulpo'],
+  ['embutidos', 'Embutidos', 'embutido embutidos chorizo jamon jamón salchichon salchichón fuet longaniza mortadela salami sobrasada morcilla butifarra cecina pavo fiambre york chopped lacon lacón'],
+  ['frescos', 'Lácteos y huevos', 'leche yogur yogurt yoghurt yogures queso quesos quesito quesitos mantequilla margarina nata natillas flan cuajada requeson requesón mozzarella burrata philadelphia actimel danone danonino petit huevo huevos batido kefir kéfir'],
   ['despensa', 'Despensa', 'arroz pasta macarrones espagueti lentejas garbanzos alubias harina azucar azúcar sal aceite vinagre tomate frito conserva cafe café cola cacao chocolate galletas cereales legumbre especias caldo'],
   ['bebida', 'Bebidas', 'agua cerveza vino refresco zumo coca fanta aquarius bebida'],
   ['congelados', 'Congelados', 'helado congelado congelados pizza guisantes nuggets hielo'],
   ['limpieza', 'Limpieza y hogar', 'lejia lejía detergente suavizante fregasuelos lavavajillas estropajo bayeta bolsas basura papel cocina servilletas limpiacristales friegaplatos jabon jabón'],
-  ['higiene', 'Higiene', 'champu champú gel pasta dientes cepillo desodorante compresas tampones papel higienico higiénico pañales colonia crema maquinilla'],
+  ['higiene', 'Higiene', 'champu champú gel pasta dientes cepillo desodorante compresas tampones papel higienico higiénico pañales colonia maquinilla'],
   ['otros', 'Otros', ''],
 ];
 const CAT_NAME = Object.fromEntries(CATS.map(c => [c[0], c[1]]));
@@ -34,7 +35,13 @@ const PHRASES = [
   ['pasta de dientes', 'higiene'], ['pasta dental', 'higiene'], ['papel higienico', 'higiene'], ['cepillo de dientes', 'higiene'],
   ['papel de cocina', 'limpieza'], ['papel cocina', 'limpieza'], ['bolsas de basura', 'limpieza'],
   ['tomate frito', 'despensa'], ['tomate triturado', 'despensa'], ['tomate natural', 'despensa'], ['pan rallado', 'despensa'],
-  ['coca cola', 'bebida'], ['coca-cola', 'bebida'], ['leche de', 'frescos'],
+  ['coca cola', 'bebida'], ['coca-cola', 'bebida'],
+  ['leche corporal', 'higiene'], ['leche hidratante', 'higiene'], ['leche limpiadora', 'higiene'], ['leche solar', 'higiene'],
+  ['crema hidratante', 'higiene'], ['crema corporal', 'higiene'], ['crema de manos', 'higiene'], ['crema facial', 'higiene'], ['crema solar', 'higiene'], ['crema de afeitar', 'higiene'],
+  ['crema de cacao', 'despensa'], ['crema de cacahuete', 'despensa'], ['mantequilla de cacahuete', 'despensa'], ['cafe con leche', 'despensa'],
+  ['chocolate con leche', 'despensa'], ['arroz con leche', 'frescos'], ['crema de leche', 'frescos'], ['leche de', 'frescos'], ['pizza', 'congelados'],
+  ['lomo embuchado', 'embutidos'], ['cinta de lomo', 'embutidos'], ['pechuga de pavo', 'embutidos'], ['pechuga de pollo', 'carne'], ['jamon de pavo', 'embutidos'],
+  ['queso de cerdo', 'embutidos'],
 ];
 function guessCat(name){
   const n = norm(name).replace(/\s+/g, ' ');
@@ -61,7 +68,21 @@ function fmtTime(ms){
 
 // Cantidad: vacía = 1. "2" se ve "×2"; "2 kg" sube a "3 kg". Texto sin número no se suma.
 const qtyNum = q => { const m = /^\s*(\d+)(.*)$/.exec(q || ''); return m ? [+m[1], m[2]] : null; };
+// Peso: "200 g", "200g", "1 kg", "1,5 kg" -> gramos
+const gramsOf = q => {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(g|gr|grs|gramos?|kg|kgs|kilos?)\.?\s*$/i.exec(q || '');
+  if (!m) return null;
+  const v = parseFloat(m[1].replace(',', '.'));
+  return Math.round(/^k/i.test(m[2]) ? v * 1000 : v);
+};
+const fmtG = g => g >= 1000 ? String(g / 1000).replace('.', ',') + ' kg' : g + ' g';
+const normQty = q => { const g = gramsOf(q); return g ? fmtG(g) : q; };
+const STEP_G = 50;
+// Productos que se suelen comprar al peso
+const byWeight = it => it.cat === 'embutidos' || it.cat === 'carne' || /\bques(o|os|ito|itos)\b/.test(norm(it.name || '')) || gramsOf(it.qty) !== null;
 function bump(q, add){
+  const g = gramsOf(q);
+  if (g !== null) return fmtG(Math.max(STEP_G, g + add * STEP_G));
   if (!q || !q.trim()) return add > 0 ? String(1 + add) : '';
   const m = qtyNum(q); if (!m) return null;
   const v = Math.max(1, m[0] + add);
@@ -115,14 +136,21 @@ function itemEl(it){
     const cb = document.createElement('button'); cb.className = 'catb'; cb.textContent = 'cambiar';
     cb.onclick = () => pickCat(it);
     m.append(cb);
+    const isG = gramsOf(it.qty) !== null;
+    if (!it.done && byWeight(it)) {
+      const gb = document.createElement('button'); gb.className = 'qb'; gb.textContent = isG ? 'peso' : 'gramos';
+      gb.setAttribute('aria-label', 'Poner gramos a ' + it.name);
+      gb.onclick = () => pickGrams(it.name, it.qty, q => run(updateDoc(doc(col, it.id), { qty: q })));
+      m.append(gb);
+    }
     if (!it.done && bump(it.qty, 1) !== null) {
-      const plus = document.createElement('button'); plus.className = 'qb'; plus.textContent = '+1';
+      const plus = document.createElement('button'); plus.className = 'qb'; plus.textContent = isG ? '+' + STEP_G + ' g' : '+1';
       plus.setAttribute('aria-label', 'Uno más de ' + it.name);
       plus.onclick = () => run(updateDoc(doc(col, it.id), { qty: bump(it.qty, 1) }));
       m.append(plus);
       const q = qtyNum(it.qty);
-      if (q && q[0] > 1) {
-        const minus = document.createElement('button'); minus.className = 'qb'; minus.textContent = '−1';
+      if (isG ? gramsOf(it.qty) > STEP_G : q && q[0] > 1) {
+        const minus = document.createElement('button'); minus.className = 'qb'; minus.textContent = isG ? '−' + STEP_G + ' g' : '−1';
         minus.setAttribute('aria-label', 'Uno menos de ' + it.name);
         minus.onclick = () => run(updateDoc(doc(col, it.id), { qty: bump(it.qty, -1) }));
         m.append(minus);
@@ -150,7 +178,7 @@ function itemEl(it){
     return li;
 }
 
-const COLORS = { fruta:'#3f9b4f', pan:'#c98a3a', carne:'#c8463d', frescos:'#4a8fd6', despensa:'#a7743f', bebida:'#2aa3a8', congelados:'#6fb8e6', limpieza:'#8b5cc7', higiene:'#d66ba0', otros:'#8a847d' };
+const COLORS = { fruta:'#3f9b4f', pan:'#c98a3a', carne:'#c8463d', embutidos:'#a8385f', frescos:'#4a8fd6', despensa:'#a7743f', bebida:'#2aa3a8', congelados:'#6fb8e6', limpieza:'#8b5cc7', higiene:'#d66ba0', otros:'#8a847d' };
 const catDlg = document.createElement('dialog');
 catDlg.className = 'sheet';
 document.body.append(catDlg);
@@ -174,13 +202,38 @@ function openCats(title, current, onPick, withAuto){
 function pickCat(it){
   openCats('Sección de "' + it.name + '"', it.cat, cid => { if (cid !== it.cat) run(updateDoc(doc(col, it.id), { cat: cid })); });
 }
+const GRAMS = [100, 150, 200, 250, 300, 400, 500, 1000];
+function pickGrams(name, current, onPick){
+  catDlg.replaceChildren();
+  const h = document.createElement('h2'); h.textContent = '¿Cuánto de "' + name + '"?';
+  const grid = document.createElement('div'); grid.className = 'chips';
+  const cur = gramsOf(current);
+  const opts = GRAMS.map(g => [fmtG(g), fmtG(g)]);
+  opts.push(['', 'Sin peso (unidades)']);
+  for (const [val, label] of opts) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + ((val ? gramsOf(val) === cur : cur === null) ? ' on' : '');
+    b.textContent = label;
+    b.onclick = () => { catDlg.close(); onPick(val); };
+    grid.append(b);
+  }
+  catDlg.append(h, grid);
+  catDlg.showModal();
+}
 let newCat = '';
+const showGramBtn = () => {
+  const name = $('name').value.trim();
+  const cat = newCat || (name ? guessCat(name) : '');
+  $('gr').classList.toggle('hidden', !name || !byWeight({ name, cat, qty: $('qty').value }));
+};
+$('name').addEventListener('input', showGramBtn);
+$('gr').onclick = () => pickGrams($('name').value.trim() || 'esto', $('qty').value, q => { $('qty').value = q; showGramBtn(); });
 function showNewCat(){
   const b = $('cat'); b.replaceChildren();
   const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLORS[newCat] || 'var(--red)';
   b.append(dot, newCat ? CAT_NAME[newCat] : 'Elegir sección');
 }
-$('cat').onclick = () => openCats('¿En qué sección?', newCat, cid => { newCat = cid; showNewCat(); }, true);
+$('cat').onclick = () => openCats('¿En qué sección?', newCat, cid => { newCat = cid; showNewCat(); showGramBtn(); }, true);
 showNewCat();
 
 function shrink(file){
@@ -244,6 +297,7 @@ function addItem(data){
 function clearForm(){
   newCat = ''; showNewCat();
   $('name').value = ''; $('qty').value = '';
+  showGramBtn();
   $('name').focus();
   setStatus('');
 }
@@ -251,7 +305,7 @@ function clearForm(){
 $('f').onsubmit = e => {
   e.preventDefault();
   const name = $('name').value.trim(); if (!name) { $('name').focus(); return; }
-  const data = { name, qty: $('qty').value.trim(), cat: newCat || guessCat(name), done: false, at: Date.now(), by: me };
+  const data = { name, qty: normQty($('qty').value.trim()), cat: newCat || guessCat(name), done: false, at: Date.now(), by: me };
   const key = t => norm(t).replace(/\s+/g, ' ').trim();
   const a = key(name);
   // Igual palabra a palabra, aceptando plural: "chocolates milka" = "chocolate milka"
@@ -266,11 +320,11 @@ $('f').onsubmit = e => {
       toast(`"${dup.name}" vuelve a la lista`);
       return;
     }
-    const n = qtyNum(data.qty);
-    const nq = bump(dup.qty, n ? n[0] : 1), prev = dup.qty;
+    const g1 = gramsOf(dup.qty), g2 = gramsOf(data.qty), n = qtyNum(data.qty);
+    const nq = g1 !== null || g2 !== null ? (g1 !== null && g2 !== null ? fmtG(g1 + g2) : null) : bump(dup.qty, n ? n[0] : 1), prev = dup.qty;
     if (nq === null) { toast(`"${dup.name}" ya está en la lista`); return; }
     run(updateDoc(doc(col, dup.id), { qty: nq }));
-    toast(`"${dup.name}" ya estaba: ahora ×${qtyNum(nq)[0]}`, 'Deshacer', () => run(updateDoc(doc(col, dup.id), { qty: prev })));
+    toast(`"${dup.name}" ya estaba: ahora ${gramsOf(nq) !== null ? nq : '×' + qtyNum(nq)[0]}`, 'Deshacer', () => run(updateDoc(doc(col, dup.id), { qty: prev })));
     return;
   }
   hideToast();
