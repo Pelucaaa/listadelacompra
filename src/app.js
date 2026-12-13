@@ -113,11 +113,15 @@ function render(){
     out.push(h, ...got.map(itemEl));
   }
   listEl.replaceChildren(...out);
+  // Solo se anima lo nuevo: así la lista no parpadea con cada cambio
+  if (ready) { for (const i of items) seen.add(i.id); firstPaint = false; }
 }
+const seen = new Set(); let firstPaint = true;
 
 function itemEl(it){
     const li = document.createElement('li');
     if (it.done) li.classList.add('done');
+    if (!firstPaint && !seen.has(it.id)) li.classList.add('new');
     const chk = document.createElement('button');
     chk.className = 'chk'; chk.setAttribute('aria-label', it.done ? 'Desmarcar' : 'Marcar como cogido');
     chk.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -132,7 +136,7 @@ function itemEl(it){
       m.append(t);
     }
     if (it.by) { const w = document.createElement('span'); w.className = 'who'; w.textContent = it.by; m.append(w); }
-    m.append(fmtTime(it.at) + ' · ');
+    m.append(fmtTime(it.at));
     const cb = document.createElement('button'); cb.className = 'catb'; cb.textContent = 'cambiar';
     cb.onclick = () => pickCat(it);
     m.append(cb);
@@ -281,6 +285,15 @@ function toast(text, btnText, onBtn, ms = 5000){
   toastTimer = setTimeout(hideToast, ms);
 }
 function hideToast(){ clearTimeout(toastTimer); toastEl.classList.add('hidden'); }
+// Con el teclado abierto, el aviso sube para quedar encima del teclado
+const vv = window.visualViewport;
+if (vv) {
+  const place = () => {
+    const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+    toastEl.style.bottom = kb > 80 ? (kb + 12) + 'px' : '';
+  };
+  vv.addEventListener('resize', place); vv.addEventListener('scroll', place);
+}
 
 function removeItem(it){
   const { id, ...rest } = it;
