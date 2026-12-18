@@ -1,4 +1,4 @@
-const C='lc-v18',V='15',FILES=['./','index.html','app.js?v='+V,'manifest.json','icon.svg','icon-192.png','icon-512.png','rubik.woff2'];
+const C='lc-v19',V='16',FILES=['./','index.html','app.js?v='+V,'manifest.json','icon.svg','icon-192.png','icon-512.png','icon-maskable-192.png','icon-maskable-512.png','rubik.woff2'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>clients.claim())));
 let slowUntil=0;

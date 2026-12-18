@@ -27,7 +27,7 @@ header{position:relative}
 .dl{position:absolute;top:20px;right:max(5vw,16px);background:rgb(255 255 255/.18);color:#fff;border:1.5px solid rgb(255 255 255/.55);min-height:40px;font-size:14px;padding:0 14px}
 .dl:disabled{opacity:.5}
 main{max-width:640px;margin:0 auto;padding:0 max(4vw,12px) 120px}
-form{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;margin:-1px 0 0;padding:14px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
+form{display:grid;grid-template-columns:minmax(0,1fr) 72px 48px;gap:8px;margin:-1px 0 0;padding:14px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
 input[type=text]{font:inherit;font-size:16px;height:48px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}
 input[type=text]:focus{outline:none;border-color:var(--red)}
 .row2{grid-column:1/-1;display:flex;gap:8px}
@@ -89,6 +89,14 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 .toast span{flex:1}
 .toast button{background:var(--red);color:#fff;min-height:40px;padding:0 14px;flex:none}
 .hidden{display:none!important}
+.me{margin:6px 0 0}
+.meb{background:rgb(255 255 255/.16);color:#fff;border:0;font:inherit;font-size:13px;font-weight:500;min-height:30px;padding:0 12px;border-radius:999px}
+.hidef{width:48px;height:48px;padding:0}.hidef svg{width:22px;height:22px}
+.superbar{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.superbar .add{flex:none;padding:0 18px}.superbar span:last-child{color:var(--mute);font-size:14px}
+li:not(.sec){touch-action:pan-y}
+li.swiping>*{transform:translateX(var(--sx,0));transition:none}
+li.swipe-back>*{transition:transform .2s ease-out}
 @media (prefers-reduced-motion:no-preference){li.new{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(-6px)}}}
 </style>
 </head>
@@ -97,19 +105,21 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
   <button type="button" id="dl" class="dl" aria-label="Descargar la lista">Descargar</button>
   <h1>La compra</h1>
   <p id="count">Cargando la lista…</p>
-  <p id="me" style="font-size:13px"></p>
+  <p id="me" class="me"><button type="button" id="meBtn" class="meb"></button></p>
 </header>
 <div id="offline" class="offline hidden" role="status">Sin conexión: lo que apuntes se guarda al volver</div>
 <main>
   <form id="f" autocomplete="off">
     <input type="text" id="name" placeholder="¿Qué hace falta? (ej. leche)" maxlength="80" aria-label="Artículo">
     <input type="text" id="qty" placeholder="Cant." maxlength="12" aria-label="Cantidad">
+    <button type="button" id="hideF" class="ghost hidef" aria-label="Modo súper: ocultar el formulario" title="Modo súper"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="row2">
       <button type="button" id="cat" class="catsel" aria-label="Elegir sección"></button>
       <button type="button" id="gr" class="ghost hidden" aria-label="Poner gramos">Gramos</button>
       <button class="add" type="submit">Añadir</button>
     </div>
   </form>
+  <div id="superBar" class="superbar hidden"><button type="button" id="showF" class="add"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Apuntar algo</button><span>Modo súper</span></div>
   <p id="status"></p>
   <ul id="list"></ul>
   <div class="empty hidden" id="empty">
@@ -134,10 +144,11 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
   <form id="whoF" class="acts" style="position:static;padding:0;border:0;display:grid">
     <input type="text" id="whoName" maxlength="20" placeholder="Tu nombre">
     <button class="add" type="submit">Guardar</button>
+    <button class="ghost" type="button" id="whoSkip">Ahora no</button>
   </form>
 </dialog>
 <dialog id="pic" class="pic"><img id="bigImg" alt=""></dialog>
 
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>

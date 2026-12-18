@@ -131,7 +131,7 @@ function itemEl(it){
     const chk = document.createElement('button');
     chk.className = 'chk'; chk.setAttribute('aria-label', it.done ? 'Desmarcar' : 'Marcar como cogido');
     chk.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    chk.onclick = () => run(updateDoc(doc(col, it.id), { done: !it.done }));
+    chk.onclick = () => { if (!it.done) buzz(); run(updateDoc(doc(col, it.id), { done: !it.done })); };
     const txt = document.createElement('div'); txt.className = 'txt';
     const n = document.createElement('div'); n.className = 'name';
     n.textContent = it.name + (it.qty ? (/^\d+$/.test(it.qty) ? ` ×${it.qty}` : ` · ${it.qty}`) : '');
@@ -185,7 +185,54 @@ function itemEl(it){
     d.setAttribute('aria-label','Borrar ' + it.name);
     d.onclick = () => removeItem(it);
     li.append(d);
+    swipe(li, () => removeItem(it));
     return li;
+}
+
+// Vibración cortita al meter algo en el carro (solo en móviles que la tienen)
+const buzz = () => { try { navigator.vibrate && navigator.vibrate(15); } catch {} };
+
+// Deslizar un artículo hacia la izquierda para borrarlo
+function swipe(li, onDelete){
+  let x0 = 0, y0 = 0, dx = 0, id = null, on = false, gone = false;
+  const reset = () => {
+    li.classList.remove('swiping'); li.classList.add('swipe-back'); li.style.removeProperty('--sx'); li.style.background = '';
+    setTimeout(() => li.classList.remove('swipe-back'), 220);
+  };
+  li.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; on = false;
+  });
+  li.addEventListener('pointermove', e => {
+    if (e.pointerId !== id || gone) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!on) {
+      if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { id = null; return; }
+      if (mx > -12) return;
+      on = true; li.classList.add('swiping');
+      try { li.setPointerCapture(id); } catch {}
+    }
+    dx = Math.min(0, mx);
+    li.style.setProperty('--sx', dx + 'px');
+    const far = -dx > li.offsetWidth * .35;
+    li.style.background = `linear-gradient(to left, ${far ? 'var(--red)' : 'var(--redsoft)'} ${-dx}px, transparent ${-dx}px)`;
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (!on) return;
+    // Que el toque no cuente además como "marcar"
+    const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    li.addEventListener('click', eat, { capture: true, once: true });
+    setTimeout(() => li.removeEventListener('click', eat, { capture: true }), 350);
+    if (-dx > li.offsetWidth * .35) {
+      gone = true; buzz();
+      li.style.setProperty('--sx', -li.offsetWidth + 'px'); li.classList.replace('swiping', 'swipe-back');
+      setTimeout(onDelete, 180);
+    } else reset();
+  };
+  li.addEventListener('pointerup', end);
+  li.addEventListener('pointercancel', e => { if (e.pointerId === id) { id = null; if (on) reset(); } });
 }
 
 const COLORS = { fruta:'#3f9b4f', pan:'#c98a3a', carne:'#c8463d', embutidos:'#a8385f', frescos:'#4a8fd6', despensa:'#a7743f', bebida:'#2aa3a8', congelados:'#6fb8e6', limpieza:'#8b5cc7', higiene:'#d66ba0', otros:'#8a847d' };
@@ -469,13 +516,40 @@ $('cancel').onclick = () => $('dlg').close();
 $('pic').onclick = () => $('pic').close();
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 
+// Tu nombre: se puede cambiar tocándolo arriba; "Ahora no" deja de preguntarlo
+const showMe = () => { $('meBtn').textContent = me ? 'Apuntas como ' + me + ' · cambiar' : 'Poner tu nombre'; };
+const askName = () => { $('whoName').value = me; $('who').showModal(); };
+$('meBtn').onclick = askName;
 $('whoF').onsubmit = e => {
   e.preventDefault();
   me = $('whoName').value.trim().slice(0, 20);
-  try { localStorage.setItem('lc-name', me); } catch {}
-  $('who').close();
+  try { localStorage.setItem('lc-name', me); if (!me) localStorage.setItem('lc-skip', '1'); } catch {}
+  $('who').close(); showMe();
 };
-if (!me) $('who').showModal();
+$('whoSkip').onclick = () => { try { localStorage.setItem('lc-skip', '1'); } catch {} $('who').close(); };
+let skipName = false; try { skipName = !!localStorage.getItem('lc-skip'); } catch {}
+showMe();
+if (!me && !skipName) askName();
+
+// Modo súper: esconde el formulario para ver más lista (se recuerda en este móvil)
+function setSuper(on, focus){
+  $('f').classList.toggle('hidden', on); $('superBar').classList.toggle('hidden', !on);
+  try { on ? localStorage.setItem('lc-super', '1') : localStorage.removeItem('lc-super'); } catch {}
+  if (focus) $('name').focus();
+}
+$('hideF').onclick = () => { $('name').blur(); setSuper(true); };
+$('showF').onclick = () => setSuper(false, true);
+try { if (localStorage.getItem('lc-super')) setSuper(true); } catch {}
+
+// Pantalla encendida mientras la app está abierta (en el súper no se apaga)
+let lock = null;
+async function keepAwake(){
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || lock) return;
+  try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch {}
+}
+document.addEventListener('visibilitychange', keepAwake);
+addEventListener('pointerdown', keepAwake, { passive: true });
+keepAwake();
 
 const timer = setTimeout(() => { if (!ready) setStatus('La lista tarda en cargar. ¿Tienes conexión?', true); }, 10000);
 onAuthStateChanged(auth, user => {
