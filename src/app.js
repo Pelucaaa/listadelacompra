@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from 'firebase/firestore';
 import { firebaseConfig, LIST_ID } from './config.js';
 
@@ -10,7 +10,8 @@ let me = '';
 try { me = localStorage.getItem('lc-name') || ''; } catch {}
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+// Sin getAuth(): así no se descarga el código de inicio de sesión con Google, que no usamos
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 const fs = initializeFirestore(app, { localCache: persistentLocalCache() });
 const col = collection(fs, 'lists', LIST_ID, 'items');
 
@@ -56,7 +57,12 @@ function guessCat(name){
   return best;
 }
 
-const setStatus = (t, err) => { statusEl.textContent = t || ''; statusEl.className = err ? 'err' : ''; };
+let statusTimer;
+const setStatus = (t, err) => {
+  statusEl.textContent = t || ''; statusEl.className = err ? 'err' : '';
+  // Los avisos de "no se pudo guardar" se quitan solos
+  clearTimeout(statusTimer); if (t && t.startsWith('No se pudo guardar')) statusTimer = setTimeout(() => setStatus(''), 6000);
+};
 const okUrl = u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u);
 
 function fmtTime(ms){
@@ -461,6 +467,7 @@ $('clearAll').onclick = () => clear(false);
 $('clearDone').onclick = () => clear(true);
 $('cancel').onclick = () => $('dlg').close();
 $('pic').onclick = () => $('pic').close();
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 
 $('whoF').onsubmit = e => {
   e.preventDefault();

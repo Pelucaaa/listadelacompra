@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preload" href="rubik.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:Rubik;font-style:normal;font-weight:300 900;font-display:swap;src:url(rubik.woff2) format("woff2")}
 /* VOICE: casera, rápida, cero complicaciones
    IDEA: la hoja de la compra pegada en la nevera
    PICTURE: la propia lista, grande, con fotos de cada cosa
@@ -31,7 +31,8 @@ form{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;margin:-1px 0
 input[type=text]{font:inherit;font-size:16px;height:48px;padding:0 14px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}
 input[type=text]:focus{outline:none;border-color:var(--red)}
 .row2{grid-column:1/-1;display:flex;gap:8px}
-button,.btn{touch-action:manipulation;font:inherit;font-weight:500;min-height:46px;border-radius:12px;border:0;cursor:pointer;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button,.btn{-webkit-tap-highlight-color:transparent;transition:transform .08s,filter .08s;touch-action:manipulation;font:inherit;font-weight:500;min-height:46px;border-radius:12px;border:0;cursor:pointer;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:active:not(:disabled){transform:scale(.96);filter:brightness(.93)}
 button:focus-visible,.btn:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 .add{background:var(--red);color:#fff;flex:1;padding:0 10px}
 .ghost{background:var(--redsoft);color:var(--ink)}
@@ -51,7 +52,7 @@ li.done .chk{background:var(--ok);border-color:var(--ok)}li.done .chk svg{opacit
 li.done{opacity:.7}
 .sec.got{color:var(--ok);border-color:var(--line)}
 .txt{flex:1}
-.name{font-size:17px;font-weight:500;overflow-wrap:anywhere}
+.name{font-size:17px;font-weight:500;overflow-wrap:anywhere;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .meta .who,.meta .ctag{margin-right:0}
 li.done .name{text-decoration:line-through;color:var(--mute)}
@@ -137,6 +138,6 @@ dialog.sheet h2{font-size:19px;margin:0 4px 14px}
 </dialog>
 <dialog id="pic" class="pic"><img id="bigImg" alt=""></dialog>
 
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>
