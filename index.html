@@ -114,6 +114,16 @@ li.swipe-back>*{transition:transform .2s ease-out;transform:translateX(var(--sx,
 .toast span{flex:1;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .toast button{background:var(--red);color:#fff;min-height:42px;padding:0 14px;flex:none}
 
+/* El plan gratis de Netlify pone su insignia abajo a la derecha: se le deja hueco para que no tape el botón */
+.foot button{gap:5px;padding:0 4px;white-space:nowrap}
+body:has(#nl-badge-frame) .foot{padding-right:204px}
+body:has(#nl-badge-frame) .fx{display:none}
+@media (max-width:339px){
+body:has(#nl-badge-frame) .foot{padding-right:var(--side);padding-bottom:64px}
+body:has(#nl-badge-frame) main{padding-bottom:165px}
+body:has(#nl-badge-frame) .toast{bottom:134px}
+}
+
 /* Ventanas */
 dialog{border:0;border-radius:22px;padding:22px 18px 18px;width:min(92vw,420px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--paper);color:var(--ink)}
 dialog::backdrop{background:rgb(20 10 5/.55)}
@@ -177,7 +187,7 @@ dialog.sheet[open]{animation:up .2s ease-out}@keyframes up{from{transform:transl
     <strong>No falta nada</strong>Apunta arriba lo primero que se acabe.
   </div>
 </main>
-<div class="foot"><button id="finish" disabled>Compra hecha · vaciar lista</button></div>
+<div class="foot"><button id="finish" aria-label="Compra hecha, vaciar lista" disabled>Compra hecha<span class="fx">· vaciar lista</span></button></div>
 
 <dialog id="dlg">
   <h2>¿Compra terminada?</h2>
@@ -207,6 +217,6 @@ dialog.sheet[open]{animation:up .2s ease-out}@keyframes up{from{transform:transl
 </dialog>
 <dialog id="pic" class="pic"><img id="bigImg" alt=""></dialog>
 
-<script type="module" src="app.js?v=17"></script>
+<script type="module" src="app.js?v=18"></script>
 </body>
 </html>
