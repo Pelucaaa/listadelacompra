@@ -95,29 +95,45 @@ function bump(q, add){
   return v === 1 && !m[1].trim() ? '' : (v + m[1]).slice(0, 12);
 }
 
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const icon = (d, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const save = (it, data) => run(updateDoc(doc(col, it.id), data));
+
+// "En el carro" se puede plegar (se recuerda en este móvil)
+let folded = false; try { folded = !!localStorage.getItem('lc-fold'); } catch {}
+
+function card(title, color, list, foldable){
+  const s = el('section', 'card'); s.style.setProperty('--c', color);
+  const h = el('h2', 'sec'), p = el('span', 'pill');
+  p.append(el('span', 'dot'), title); h.append(p);
+  const ul = el('ul'); ul.append(...list.map(itemEl));
+  if (foldable) {
+    const b = el('button', '', String(list.length)); b.type = 'button'; b.insertAdjacentHTML('beforeend', icon('M6 15l6-6 6 6', 20));
+    b.setAttribute('aria-label', 'Mostrar u ocultar lo que está en el carro');
+    const show = () => { b.setAttribute('aria-expanded', String(!folded)); ul.classList.toggle('hidden', folded); s.classList.toggle('fold', folded); };
+    b.onclick = () => { folded = !folded; try { folded ? localStorage.setItem('lc-fold', '1') : localStorage.removeItem('lc-fold'); } catch {} show(); };
+    show(); h.append(b);
+  } else h.append(el('span', 'n', String(list.length)));
+  s.append(h, ul);
+  return s;
+}
+
 function render(){
   const sorted = [...items].sort((a,b) => (a.done - b.done) || (a.at - b.at));
-  const pending = items.filter(i => !i.done).length;
-  if (ready) $('count').textContent = items.length ? (pending ? `Faltan ${pending} de ${items.length}` : '¡Todo en el carro!') : 'Lista vacía';
+  const pending = items.filter(i => !i.done).length, all = items.length > 0 && !pending;
+  if (ready) $('count').textContent = items.length ? (pending ? `${pending === 1 ? 'Falta' : 'Faltan'} ${pending} de ${items.length}` : '¡Todo en el carro!') : 'Lista vacía';
+  $('prog').style.transform = `scaleX(${items.length ? (items.length - pending) / items.length : 0})`;
   $('empty').classList.toggle('hidden', !ready || items.length > 0);
-  $('finish').disabled = !items.length;
+  $('finish').disabled = !items.length; $('finish').classList.toggle('all', all);
   const out = [];
   const urg = sorted.filter(i => i.urg && !i.done);
-  if (urg.length) {
-    const h = document.createElement('li'); h.className = 'sec urg'; h.textContent = 'Urgente';
-    out.push(h, ...urg.map(itemEl));
-  }
+  if (urg.length) out.push(card('Urgente', '#e0412b', urg));
   for (const [cid, cname] of CATS) {
     const group = sorted.filter(i => i.cat === cid && !i.done && !i.urg);
-    if (!group.length) continue;
-    const h = document.createElement('li'); h.className = 'sec'; h.textContent = cname; h.style.color = COLORS[cid]; h.style.borderColor = COLORS[cid] + '40';
-    out.push(h, ...group.map(itemEl));
+    if (group.length) out.push(card(cname, COLORS[cid], group));
   }
   const got = sorted.filter(i => i.done);
-  if (got.length) {
-    const h = document.createElement('li'); h.className = 'sec got'; h.textContent = `En el carro (${got.length})`;
-    out.push(h, ...got.map(itemEl));
-  }
+  if (got.length) out.push(card('En el carro', '#2f7d4a', got, true));
   listEl.replaceChildren(...out);
   // Solo se anima lo nuevo: así la lista no parpadea con cada cambio
   if (ready) { for (const i of items) seen.add(i.id); firstPaint = false; }
@@ -125,69 +141,99 @@ function render(){
 const seen = new Set(); let firstPaint = true;
 
 function itemEl(it){
-    const li = document.createElement('li');
-    if (it.done) li.classList.add('done');
-    if (!firstPaint && !seen.has(it.id)) li.classList.add('new');
-    const chk = document.createElement('button');
-    chk.className = 'chk'; chk.setAttribute('aria-label', it.done ? 'Desmarcar' : 'Marcar como cogido');
-    chk.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    chk.onclick = () => { if (!it.done) buzz(); run(updateDoc(doc(col, it.id), { done: !it.done })); };
-    const txt = document.createElement('div'); txt.className = 'txt';
-    const n = document.createElement('div'); n.className = 'name';
-    n.textContent = it.name + (it.qty ? (/^\d+$/.test(it.qty) ? ` ×${it.qty}` : ` · ${it.qty}`) : '');
-    const m = document.createElement('div'); m.className = 'meta';
-    if (it.urg && !it.done) {
-      const c = COLORS[it.cat] || COLORS.otros, t = document.createElement('span'); t.className = 'ctag';
-      t.style.color = c; t.style.background = c + '1f'; t.textContent = CAT_NAME[it.cat] || 'Otros';
-      m.append(t);
-    }
-    if (it.by) { const w = document.createElement('span'); w.className = 'who'; w.textContent = it.by; m.append(w); }
-    m.append(fmtTime(it.at));
-    const cb = document.createElement('button'); cb.className = 'catb'; cb.textContent = 'cambiar';
-    cb.onclick = () => pickCat(it);
-    m.append(cb);
-    const isG = gramsOf(it.qty) !== null;
-    if (!it.done && byWeight(it)) {
-      const gb = document.createElement('button'); gb.className = 'qb'; gb.textContent = isG ? 'peso' : 'gramos';
-      gb.setAttribute('aria-label', 'Poner gramos a ' + it.name);
-      gb.onclick = () => pickGrams(it.name, it.qty, q => run(updateDoc(doc(col, it.id), { qty: q })));
-      m.append(gb);
-    }
-    if (!it.done && bump(it.qty, 1) !== null) {
-      const plus = document.createElement('button'); plus.className = 'qb'; plus.textContent = isG ? '+' + STEP_G + ' g' : '+1';
-      plus.setAttribute('aria-label', 'Uno más de ' + it.name);
-      plus.onclick = () => run(updateDoc(doc(col, it.id), { qty: bump(it.qty, 1) }));
-      m.append(plus);
-      const q = qtyNum(it.qty);
-      if (isG ? gramsOf(it.qty) > STEP_G : q && q[0] > 1) {
-        const minus = document.createElement('button'); minus.className = 'qb'; minus.textContent = isG ? '−' + STEP_G + ' g' : '−1';
-        minus.setAttribute('aria-label', 'Uno menos de ' + it.name);
-        minus.onclick = () => run(updateDoc(doc(col, it.id), { qty: bump(it.qty, -1) }));
-        m.append(minus);
-      }
-    }
-    n.onclick = () => chk.click(); n.style.cursor = 'pointer';
-    txt.append(n, m);
-    li.append(chk, txt);
-    if (okUrl(it.photo)) {
-      const b = document.createElement('button'); b.className = 'ph'; b.setAttribute('aria-label','Ver foto');
-      const im = document.createElement('img'); im.src = it.photo; im.alt = ''; b.append(im);
-      b.onclick = () => { $('bigImg').src = it.photo; $('pic').showModal(); };
-      li.append(b);
-    }
-    if (!it.done) {
-      const u = document.createElement('button'); u.className = 'urgb' + (it.urg ? ' on' : ''); u.textContent = '!';
-      u.setAttribute('aria-label', it.urg ? 'Quitar urgente' : 'Marcar urgente'); u.setAttribute('aria-pressed', String(it.urg));
-      u.onclick = () => run(updateDoc(doc(col, it.id), { urg: !it.urg }));
-      li.append(u);
-    }
-    const d = document.createElement('button'); d.className = 'del'; d.textContent = '✕';
-    d.setAttribute('aria-label','Borrar ' + it.name);
-    d.onclick = () => removeItem(it);
-    li.append(d);
-    swipe(li, () => removeItem(it));
-    return li;
+  const li = el('li', it.done ? 'done' : '');
+  if (!firstPaint && !seen.has(it.id)) li.classList.add('new');
+  const chk = el('button', 'chk'); chk.setAttribute('aria-label', (it.done ? 'Desmarcar ' : 'Marcar como cogido: ') + it.name);
+  chk.innerHTML = '<i><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i>';
+  chk.onclick = () => { if (!it.done) buzz(); save(it, { done: !it.done }); };
+
+  const st = it.done ? null : stepper(it);
+  // La cantidad va en los botones − / +; si no los hay (tachado o texto libre), junto al nombre
+  const qty = it.qty && !st ? (/^\d+$/.test(it.qty) ? ` ×${it.qty}` : ` · ${it.qty}`) : '';
+  const n = el('div', 'name', it.name + qty);
+  n.onclick = () => chk.click();
+  li.append(chk, n);
+  if (!it.done) {
+    const u = el('button', 'urgb' + (it.urg ? ' on' : '')); u.append(el('i', '', '!'));
+    u.setAttribute('aria-label', (it.urg ? 'Quitar urgente: ' : 'Marcar urgente: ') + it.name); u.setAttribute('aria-pressed', String(it.urg));
+    u.onclick = () => save(it, { urg: !it.urg });
+    li.append(u);
+  }
+  const more = el('button', 'more'); more.setAttribute('aria-label', 'Más opciones de ' + it.name);
+  more.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
+  more.onclick = () => openItem(it);
+  li.append(more);
+
+  const info = el('div', 'info'), m = el('div', 'meta');
+  if (okUrl(it.photo)) {
+    const b = el('button', 'ph'); b.setAttribute('aria-label', 'Ver foto');
+    const im = el('img'); im.src = it.photo; im.alt = ''; b.append(im);
+    b.onclick = () => { $('bigImg').src = it.photo; $('pic').showModal(); };
+    info.append(b);
+  }
+  if (it.urg && !it.done) {
+    const t = el('span', 'ctag ell', CAT_NAME[it.cat] || 'Otros'); t.style.setProperty('--c', COLORS[it.cat] || COLORS.otros);
+    m.append(t);
+  }
+  if (it.by) m.append(el('span', 'who ell', it.by));
+  m.append(el('span', 'ell', fmtTime(it.at)));
+  info.append(m); if (st) info.append(st);
+  li.append(info);
+  swipe(li, () => removeItem(it));
+  return li;
 }
+
+// Botones − cantidad +. En lo que va al peso, tocar la cantidad abre los gramos
+function stepper(it){
+  if (bump(it.qty, 1) === null) return null;
+  const g = gramsOf(it.qty), q = qtyNum(it.qty), s = el('div', 'step');
+  const btn = (text, label, add) => {
+    const b = el('button', 'pm', text); b.setAttribute('aria-label', label + it.name);
+    b.onclick = () => save(it, { qty: bump(it.qty, add) });
+    return b;
+  };
+  if (g !== null ? g > STEP_G : q && q[0] > 1) s.append(btn('−', g !== null ? `Quitar ${STEP_G} g a ` : 'Uno menos de ', -1));
+  const label = /^\d+$/.test(it.qty) ? '×' + it.qty : it.qty;
+  if (byWeight(it)) {
+    const b = el('button', 'g', label || 'gramos'); b.setAttribute('aria-label', 'Poner gramos a ' + it.name);
+    b.onclick = () => gramsFor(it);
+    s.append(b);
+  } else if (label) s.append(el('b', 'ell', label));
+  s.append(btn('+', g !== null ? `Añadir ${STEP_G} g a ` : 'Uno más de ', 1));
+  return s;
+}
+const gramsFor = it => pickGrams(it.name, it.qty, q => save(it, { qty: q }));
+
+// Hoja con el resto de opciones de un artículo
+function openItem(it){
+  const box = el('div', 'opts');
+  const opt = (d, text, fn, note, cls = '') => {
+    const b = el('button', 'opt ' + cls); b.type = 'button'; b.innerHTML = icon(d);
+    b.append(text); if (note) b.append(el('small', 'ell', note));
+    b.onclick = () => { catDlg.close(); fn(); };
+    box.append(b);
+  };
+  opt('M4 20h4L19 9l-4-4L4 16zM13 7l4 4', 'Editar', () => openEdit(it));
+  opt('M4 6h16M4 12h16M4 18h10', 'Cambiar sección', () => pickCat(it), CAT_NAME[it.cat]);
+  if (!it.done && byWeight(it)) opt('M5 20h14l-2-11H7zM9.5 9a2.5 2.5 0 1 1 5 0', 'Poner gramos', () => gramsFor(it), gramsOf(it.qty) !== null ? it.qty : '');
+  opt('M5 7h14M10 4h4M7 7l1 13h8l1-13', 'Borrar', () => removeItem(it), '', 'bad');
+  catDlg.replaceChildren(el('h2', '', it.name), box);
+  catDlg.showModal();
+}
+let editing = null;
+function openEdit(it){
+  editing = it; $('editName').value = it.name; $('editQty').value = it.qty;
+  $('edit').showModal();
+}
+$('editNo').onclick = () => $('edit').close();
+$('edit').addEventListener('click', e => { if (e.target === $('edit')) $('edit').close(); });
+$('editF').onsubmit = e => {
+  e.preventDefault();
+  const name = $('editName').value.trim(); if (!name) { $('editName').focus(); return; }
+  const qty = normQty($('editQty').value.trim());
+  $('edit').close();
+  if (name !== editing.name || qty !== editing.qty) save(editing, { name, qty });
+};
 
 // Vibración cortita al meter algo en el carro (solo en móviles que la tienen)
 const buzz = () => { try { navigator.vibrate && navigator.vibrate(15); } catch {} };
@@ -248,7 +294,7 @@ function openCats(title, current, onPick, withAuto){
   for (const [cid, cname] of list) {
     const b = document.createElement('button'); b.type = 'button';
     b.className = 'chip' + (cid === current ? ' on' : '');
-    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLORS[cid] || 'var(--red)';
+    const dot = document.createElement('span'); dot.className = 'dot'; b.style.setProperty('--c', COLORS[cid] || 'var(--red)');
     b.append(dot, cname);
     b.onclick = () => { catDlg.close(); onPick(cid); };
     grid.append(b);
@@ -283,12 +329,14 @@ const showGramBtn = () => {
   const cat = newCat || (name ? guessCat(name) : '');
   $('gr').classList.toggle('hidden', !name || !byWeight({ name, cat, qty: $('qty').value }));
 };
-$('name').addEventListener('input', showGramBtn);
+$('name').addEventListener('input', () => { showGramBtn(); showNewCat(); });
 $('gr').onclick = () => pickGrams($('name').value.trim() || 'esto', $('qty').value, q => { $('qty').value = q; showGramBtn(); });
+// Si no se elige sección, enseña la que se va a poner sola según lo que se escribe
 function showNewCat(){
-  const b = $('cat'); b.replaceChildren();
-  const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = COLORS[newCat] || 'var(--red)';
-  b.append(dot, newCat ? CAT_NAME[newCat] : 'Elegir sección');
+  const b = $('cat'), name = $('name').value.trim(), cat = newCat || (name ? guessCat(name) : '');
+  b.style.setProperty('--c', COLORS[cat] || 'var(--mute)');
+  b.replaceChildren(el('span', 'dot'), el('span', 'ell', cat ? CAT_NAME[cat] : 'Sección'));
+  b.insertAdjacentHTML('beforeend', icon('M6 9l6 6 6-6', 18));
 }
 $('cat').onclick = () => openCats('¿En qué sección?', newCat, cid => { newCat = cid; showNewCat(); showGramBtn(); }, true);
 showNewCat();
@@ -361,8 +409,8 @@ function addItem(data){
   run(() => addDoc(col, data));
 }
 function clearForm(){
-  newCat = ''; showNewCat();
-  $('name').value = ''; $('qty').value = '';
+  newCat = ''; $('name').value = ''; $('qty').value = '';
+  showNewCat();
   showGramBtn();
   $('name').focus();
   setStatus('');
@@ -517,7 +565,7 @@ $('pic').onclick = () => $('pic').close();
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 
 // Tu nombre: se puede cambiar tocándolo arriba; "Ahora no" deja de preguntarlo
-const showMe = () => { $('meBtn').textContent = me ? 'Apuntas como ' + me + ' · cambiar' : 'Poner tu nombre'; };
+const showMe = () => { $('meTxt').textContent = me || 'Tu nombre'; $('meBtn').setAttribute('aria-label', me ? `Apuntas como ${me}. Cambiar nombre` : 'Poner tu nombre'); };
 const askName = () => { $('whoName').value = me; $('who').showModal(); };
 $('meBtn').onclick = askName;
 $('whoF').onsubmit = e => {
